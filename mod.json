@@ -1,9 +1,9 @@
 {
   "id": "perf_probe",
   "name": "Perf Probe",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "author": "SirWise",
-  "description": "Standalone client-side performance diagnostics. Displays and logs FPS, frame times, CPU/GPU timings, rendering statistics, NPCs, vehicles, lights and optional instrumented mod counters every five seconds. Disable after testing.",
+  "description": "Client-side performance diagnostics with automatic GPU candidate discovery across readable installed mod scripts. Displays frame timings and writes a local source scan report.",
   "entry": "probe.gd",
   "mod_api": 1,
   "game_version": "0.14.38",

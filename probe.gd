@@ -1,8 +1,6 @@
 extends Node
 # Perf Probe: every EVERY seconds, what a frame costs and what's in the world, on screen (top left)
-# and in godot.log as a "[Probe]" line. CPU frame is the time the engine spends per frame on the
-# main thread; GPU is the time the graphics card spends drawing it. Whichever is near the frame
-# time (1000 / fps) is what's holding the frame rate down.
+# and in godot.log as a "[Probe]" line. Engine CPU and GPU samples are independent.
 
 const EVERY := 5.0
 
@@ -29,7 +27,9 @@ var _api_previous: Dictionary = {}
 var _api_at := 0
 var _api_totals: Dictionary = {}
 const API_KEY := &"hood_perf_probe_v1"
+const GPU_SCAN := preload("res://mods/perf_probe/scan/scanner.gd")
 const SCAN_BUDGET_US := 500
+var _gpu_scan := GPU_SCAN.new()
 
 var _session_frames := 0
 var _session_ms := 0.0
@@ -172,6 +172,8 @@ func _process(delta: float) -> void:
 	var costs := _sample_costs()
 	if not costs.is_empty():
 		text += "\ninstrumented costs (ms/s): " + costs
+	_gpu_scan.sample(get_node_or_null(^"/root/HoodModLoader"))
+	text += "\nGPU source scan: " + _gpu_scan.status
 	if Engine.has_meta(&"hood_probe_queries"):
 		var stats: Dictionary = Engine.get_meta(&"hood_probe_queries")
 		var parts := PackedStringArray()
@@ -405,6 +407,7 @@ func _session_summary() -> void:
 	_session_classes.clear()
 
 func _exit_tree() -> void:
+	_gpu_scan.stop()
 	_session_summary()
 	if Engine.has_meta(API_KEY):
 		Engine.remove_meta(API_KEY)
