@@ -1,6 +1,7 @@
 extends RefCounted
 
-const MAX_SOURCE_BYTES := 192 * 1024
+const MAX_SOURCE_BYTES := 384 * 1024
+const MAX_MOD_SOURCE_BYTES := 8 * 1024 * 1024
 const MAX_FILES_PER_MOD := 256
 const MAX_ENTRIES_PER_MOD := 4096
 const SELF_ID := "perf_probe"
@@ -26,8 +27,9 @@ func _mod_sources(rows: Array) -> Array[Dictionary]:
 			root = mounted_root if pack.is_empty() else ""
 		result.append({
 			"id": id, "version": row.get("version", ""), "source": row.get("source", ""),
-			"running": row.get("running", false), "root": root, "revision": row.get("sha", ""),
-			"pack": pack, "canonical_mount": mounted_root == "res://mods/" + id,
+			"running": row.get("running", false) or (row.get("mounted", false) and not row.get("stopped", false)),
+			"root": root, "revision": row.get("sha", ""),
+			"pack": pack, "canonical_mount": mounted_root == "res://mods/" + id or not row.get("mounted", false),
 		})
 	return result
 
@@ -41,12 +43,13 @@ func _is_mod_id(id: String) -> bool:
 	return true
 
 
-func _add_cached_workshop(mods: Array[Dictionary], root: String) -> void:
+func _add_cached_workshop(mods: Array[Dictionary], root: String) -> Array[Dictionary]:
+	var downloads: Array[Dictionary] = []
 	if root.is_empty():
-		return
+		return downloads
 	var dir := DirAccess.open(root)
 	if dir == null or dir.list_dir_begin() != OK:
-		return
+		return downloads
 	var existing := {}
 	for index in mods.size():
 		existing[mods[index].id] = index
@@ -61,15 +64,16 @@ func _add_cached_workshop(mods: Array[Dictionary], root: String) -> void:
 				var data: Variant = JSON.parse_string(manifest.get_as_text())
 				if data is Dictionary and data.get("id") is String and _is_mod_id(data.id) and data.id != SELF_ID:
 					var index := int(existing.get(data.id, -1))
-					if index < 0 or _needs_workshop_cache(mods[index]):
-						var packs := DirAccess.get_files_at(folder)
-						var archive := ""
-						for file: String in packs:
-							if file.get_extension().to_lower() in ["zip", "pck"]:
-								archive = folder.path_join(file)
-								break
+					var archive := _download_pack(folder)
+					var use_cache := index < 0 or _needs_workshop_cache(mods[index])
+					downloads.append({"item": item, "mod": data.id, "version": str(data.get("version", "")),
+						"selected_source": "workshop-cache" if use_cache else mods[index].source,
+						"manifest_modified": FileAccess.get_modified_time(folder.path_join("mod.json")),
+						"pack_modified": FileAccess.get_modified_time(archive) if not archive.is_empty() else 0})
+					if use_cache:
 						var mod := {"id": data.id, "version": str(data.get("version", "")),
-							"source": "workshop-cache", "running": false, "root": folder, "pack": archive}
+							"source": "workshop-cache", "running": false, "root": folder, "pack": archive,
+							"canonical_mount": true}
 						if index < 0:
 							existing[data.id] = mods.size()
 							mods.append(mod)
@@ -77,21 +81,36 @@ func _add_cached_workshop(mods: Array[Dictionary], root: String) -> void:
 							mods[index] = mod
 		item = dir.get_next()
 	dir.list_dir_end()
+	downloads.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.item < b.item)
+	return downloads
+
+
+func _download_pack(folder: String) -> String:
+	for file: String in DirAccess.get_files_at(folder):
+		if file.get_extension().to_lower() in ["zip", "pck"]:
+			return folder.path_join(file)
+	return ""
 
 
 func _needs_workshop_cache(mod: Dictionary) -> bool:
-	return (not DirAccess.dir_exists_absolute(String(mod.root))
-		or (mod.source == "workshop" and not mod.running and String(mod.pack).is_empty()))
+	if mod.running or not String(mod.pack).is_empty():
+		return false
+	return mod.source == "workshop" or not DirAccess.dir_exists_absolute(String(mod.root))
 
 
 func _read_sources(mod: Dictionary, summary: Dictionary) -> Dictionary:
 	var files := {}
+	var total := 0
 	var root: String = mod.root
 	for file: String in _list_sources(root, summary):
 		var extension := file.get_extension().to_lower()
 		if extension == "gd":
 			var handle := FileAccess.open(file, FileAccess.READ)
 			if handle != null and handle.get_length() <= MAX_SOURCE_BYTES:
+				total += handle.get_length()
+				if total > MAX_MOD_SOURCE_BYTES:
+					summary.limited = true
+					break
 				files[file.trim_prefix(root).trim_prefix("/")] = handle.get_as_text()
 			else:
 				summary.skipped_sources += 1
@@ -114,6 +133,7 @@ func _read_pack_sources(path: String, mod_id: String, files: Dictionary, summary
 	var reader := HoodModPack.open_zip(path)
 	var prefix := "mods/" + mod_id + "/"
 	var candidates := 0
+	var total := 0
 	for entry: Dictionary in pack.entries:
 		if cancelled.call():
 			break
@@ -136,6 +156,10 @@ func _read_pack_sources(path: String, mod_id: String, files: Dictionary, summary
 			if bytes.is_empty():
 				summary.skipped_sources += 1
 			else:
+				total += bytes.size()
+				if total > MAX_MOD_SOURCE_BYTES:
+					summary.limited = true
+					break
 				files[file] = bytes.get_string_from_utf8()
 	if reader != null:
 		reader.close()

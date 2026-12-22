@@ -38,7 +38,7 @@ var _shader_setup := RegEx.create_from_string("(?m)^\\t(?<shader>%s)\\.code = (?
 
 
 func recognize(source: String, clean: String, mod: Dictionary, file: String) -> Dictionary:
-	if not mod.running or not mod.get("canonical_mount", false) or file.get_extension() != "gd":
+	if not mod.get("canonical_mount", false) or file.get_extension() != "gd":
 		return {}
 	var writer := _find_block(_writer, source, clean)
 	var phase := _find_block(_phase, source, clean)
