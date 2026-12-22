@@ -15,7 +15,7 @@ func _mod_sources(rows: Array) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		var id := String(row.get("id", ""))
-		if id in [SELF_ID, "perf_probe_gpu_generated"] or not _is_mod_id(id) or row.get("duplicate", false) \
+		if id in [SELF_ID, "perf_probe_gpu_generated", "perf_probe_base_game"] or not _is_mod_id(id) or row.get("duplicate", false) \
 				or not String(row.get("error", "")).is_empty():
 			continue
 		var mounted_root := String(row.get("folder", ""))

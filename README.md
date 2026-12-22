@@ -2,6 +2,16 @@
 
 Perf Probe shows where frame time goes and scans mod source for work that could move to the GPU. It can generate a separate, local HOOD patch when it recognizes a supported visual loop. It discovers mods through the game and Steam Workshop.
 
+## Base game performance
+
+Perf Probe creates a separate **Perf Probe Base Game** entry for HOOD 0.14.38. Enable it from the Mods menu, accept the game's prompt, and restart. It works independently of **Perf Probe GPU Offload**.
+
+- Distant, calm ambient pedestrians use a lower animation update rate. NPC AI, replication, and population limits use the original game rules.
+- Nearest-player checks use one distance calculation after selecting a candidate, and traffic sensors reuse their ray-query objects.
+- Day and night skip redundant sun and sky updates. Weather reuses its roof ray, and the stock rain shader skips motion and geometry calculations for streaks that would be hidden.
+
+Disable **Perf Probe Base Game** and restart to restore the stock behavior. HOOD classifies the companion as a gameplay mod because it patches game scripts.
+
 ## Install
 
 1. Copy the `perf_probe` folder into HOOD's `mods` folder. Keep `mod.json`, `probe.gd`, `scan/` and `gpu/` together.
@@ -40,6 +50,7 @@ Perf Probe also checks the game's Steam library under `steamapps/workshop/conten
 perf_probe/
 ├── mod.json
 ├── probe.gd                   # Overlay and frame diagnostics
+├── base_game/                 # Stock HOOD patch manifest and runtime helpers
 ├── scan/
 │   ├── scanner.gd             # Worker, reports, and rule dispatch
 │   ├── source_catalog.gd      # Local mod and Workshop source discovery

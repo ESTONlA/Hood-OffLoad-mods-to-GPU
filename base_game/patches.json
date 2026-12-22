@@ -1,0 +1,91 @@
+[
+  {
+    "script": "res://scripts/core/player_views.gd",
+    "desc": "Perf Probe Base Game: reduce nearest-view distance work",
+    "find": "static func nearest_distance(tree: SceneTree, at: Vector3) -> float:\n\tvar best := INF\n\tfor point: Vector3 in points(tree):\n\t\tbest = minf(best, point.distance_to(at))\n\treturn best",
+    "replace": "static func nearest_distance(tree: SceneTree, at: Vector3) -> float:\n\tvar active_points := points(tree)\n\tif active_points.size() == 1:\n\t\treturn active_points[0].distance_to(at)\n\tvar nearest := Vector3.ZERO\n\tvar best_squared := INF\n\tfor point: Vector3 in active_points:\n\t\tvar squared := point.distance_squared_to(at)\n\t\tif squared < best_squared:\n\t\t\tbest_squared = squared\n\t\t\tnearest = point\n\treturn nearest.distance_to(at) if best_squared < INF else INF",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/npc/npc.gd",
+    "desc": "Perf Probe Base Game: reduce distant ambient rig animation work",
+    "find": "\tif dist > ANIM_FAR:\n\t\tstep = ANIM_FAR_STEP\n\telif dist > ANIM_NEAR:\n\t\tstep = ANIM_MID_STEP\n\tif character.anim_step != step:",
+    "replace": "\tvar quiet_ped := (dist > ANIM_NEAR and ped_brain != null and not _ragdolling\n\t\tand not _pins_full_rate() and not _needs_full_tick())\n\tif dist > ANIM_FAR:\n\t\tstep = 1.0 / 15.0 if quiet_ped else ANIM_FAR_STEP\n\telif dist > ANIM_NEAR:\n\t\tstep = 1.0 / 24.0 if quiet_ped else ANIM_MID_STEP\n\tif character.anim_step != step:",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/vehicles/vehicle.gd",
+    "desc": "Perf Probe Base Game: reuse traffic look-ahead ray",
+    "find": "\tvar params := PhysicsRayQueryParameters3D.new()\n\tparams.collision_mask = 2 | 4 | 128\n\tparams.exclude = [get_rid()]\n\tparams.collide_with_bodies = true\n\tparams.collide_with_areas = false\n\tparams.hit_from_inside = false",
+    "replace": "\tvar params := _perf_probe_traffic_ray(0, 2 | 4 | 128, false)",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/vehicles/vehicle.gd",
+    "desc": "Perf Probe Base Game: reuse static clearance ray",
+    "find": "\tvar params := PhysicsRayQueryParameters3D.new()\n\tparams.collision_mask = 1 | 16\n\tparams.exclude = [get_rid()]\n\tparams.collide_with_bodies = true\n\tparams.collide_with_areas = false\n\tparams.hit_from_inside = true",
+    "replace": "\tvar params := _perf_probe_traffic_ray(1, 1 | 16, true)",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/vehicles/vehicle.gd",
+    "desc": "Perf Probe Base Game: reuse front vehicle ray",
+    "find": "\tvar params := PhysicsRayQueryParameters3D.new()\n\tparams.collision_mask = 1 | 128\n\tparams.exclude = [get_rid()]\n\tparams.collide_with_bodies = true\n\tparams.collide_with_areas = false\n\tparams.hit_from_inside = false",
+    "replace": "\tvar params := _perf_probe_traffic_ray(2, 1 | 128, false)",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/vehicles/vehicle.gd",
+    "desc": "Perf Probe Base Game: per-vehicle ray storage",
+    "append": "var _perf_probe_traffic_rays: Array[PhysicsRayQueryParameters3D] = []\n\nfunc _perf_probe_traffic_ray(slot: int, mask: int, from_inside: bool) -> PhysicsRayQueryParameters3D:\n\tif _perf_probe_traffic_rays.size() <= slot:\n\t\t_perf_probe_traffic_rays.resize(slot + 1)\n\tvar ray := _perf_probe_traffic_rays[slot]\n\tif ray == null:\n\t\tray = PhysicsRayQueryParameters3D.new()\n\t\tray.collision_mask = mask\n\t\tray.exclude = [get_rid()]\n\t\tray.collide_with_bodies = true\n\t\tray.collide_with_areas = false\n\t\tray.hit_from_inside = from_inside\n\t\t_perf_probe_traffic_rays[slot] = ray\n\treturn ray",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/vehicles/vehicle.gd",
+    "desc": "Perf Probe Base Game: skip unchanged headlight visibility",
+    "find": "\tvar lights_on := show and (is_occupied() or _is_traffic() or net_headlights)\n\tfor light: Light3D in _lights:\n\t\tif is_instance_valid(light):\n\t\t\tlight.visible = lights_on",
+    "replace": "\tvar lights_on := show and (is_occupied() or _is_traffic() or net_headlights)\n\tfor light: Light3D in _lights:\n\t\tif is_instance_valid(light) and light.visible != lights_on:\n\t\t\tlight.visible = lights_on",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/world/world_runtime.gd",
+    "desc": "Perf Probe Base Game: skip unchanged sun energy and color",
+    "find": "\tsun.light_energy = clampf(0.15 + elevation * 1.1, 0.05, 1.15)\n\tif day_light_curve != null:\n\t\tsun.light_color = day_light_curve.sample(clampf(t, 0.0, 1.0))",
+    "replace": "\tvar desired_energy := clampf(0.15 + elevation * 1.1, 0.05, 1.15)\n\tif not is_equal_approx(sun.light_energy, desired_energy):\n\t\tsun.light_energy = desired_energy\n\tif day_light_curve != null:\n\t\tvar desired_color := day_light_curve.sample(clampf(t, 0.0, 1.0))\n\t\tif sun.light_color != desired_color:\n\t\t\tsun.light_color = desired_color",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/world/world_runtime.gd",
+    "desc": "Perf Probe Base Game: avoid redundant sky uniform uploads",
+    "find": "\t_sky_material.set_shader_parameter(&\"use_directional_light\", false)\n\t_sky_material.set_shader_parameter(&\"sun_color\", sun_color)\n\t_sky_material.set_shader_parameter(&\"sun_energy\", sun_energy)\n\t_sky_material.set_shader_parameter(&\"cloud_color\", night_cloud_color.lerp(day_cloud_color, day))\n\t_sky_material.set_shader_parameter(&\"cloud_density\", cloud_density)\n\t_sky_material.set_shader_parameter(&\"cloud_depth\", cloud_depth)\n\t_sky_material.set_shader_parameter(&\"cloud_sag\", cloud_heaviness)\n\t_sky_material.set_shader_parameter(&\"noise_tiling\", Vector2(cloud_scale, cloud_scale))\n\t_sky_material.set_shader_parameter(&\"wind_speed\", wind_speed)\n\t_sky_material.set_shader_parameter(&\"ground_bottom_color\", ground_color.darkened(1.0 - day))\n\t_sky_material.set_shader_parameter(&\"exposure\", lerpf(0.45, 1.05, day))",
+    "replace": "\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"use_directional_light\", false)\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"sun_color\", sun_color)\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"sun_energy\", sun_energy)\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"cloud_color\", night_cloud_color.lerp(day_cloud_color, day))\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"cloud_density\", cloud_density)\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"cloud_depth\", cloud_depth)\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"cloud_sag\", cloud_heaviness)\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"noise_tiling\", Vector2(cloud_scale, cloud_scale))\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"wind_speed\", wind_speed)\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"ground_bottom_color\", ground_color.darkened(1.0 - day))\n\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").uniform_value(_sky_material, &\"exposure\", lerpf(0.45, 1.05, day))",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/autoload/weather.gd",
+    "desc": "Perf Probe Base Game: reuse roof query in local weather",
+    "find": "\tvar query := PhysicsRayQueryParameters3D.create(eye, eye + Vector3.UP * ROOF_RAY, ROOF_MASK)\n\treturn not space.intersect_ray(query).is_empty()",
+    "replace": "\treturn not space.intersect_ray(_perf_probe_roof_ray(eye)).is_empty()",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/autoload/weather.gd",
+    "desc": "Perf Probe Base Game: weather roof query storage",
+    "append": "static var _perf_probe_rain_roof_ray: PhysicsRayQueryParameters3D\n\nstatic func _perf_probe_roof_ray(eye: Vector3) -> PhysicsRayQueryParameters3D:\n\tvar roof := eye + Vector3.UP * ROOF_RAY\n\tif not Thread.is_main_thread():\n\t\treturn PhysicsRayQueryParameters3D.create(eye, roof, ROOF_MASK)\n\tif _perf_probe_rain_roof_ray == null:\n\t\t_perf_probe_rain_roof_ray = PhysicsRayQueryParameters3D.create(eye, roof, ROOF_MASK)\n\telse:\n\t\t_perf_probe_rain_roof_ray.from = eye\n\t\t_perf_probe_rain_roof_ray.to = roof\n\treturn _perf_probe_rain_roof_ray",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/autoload/weather.gd",
+    "desc": "Perf Probe Base Game: skip hidden rain vertices before their animation math",
+    "find": "\t\t_rain_material = _rain_node.material_override as ShaderMaterial",
+    "replace": "\t\t_rain_material = preload(\"res://mods/perf_probe/base_game/render_work.gd\").rain_material(_rain_node)",
+    "optional": true
+  },
+  {
+    "script": "res://scripts/autoload/weather.gd",
+    "desc": "Perf Probe Base Game: prewarm the optimized rain shader",
+    "find": "\t(warm.material_override as ShaderMaterial).set_shader_parameter(&\"amount\", 0.0)",
+    "replace": "\tpreload(\"res://mods/perf_probe/base_game/render_work.gd\").rain_material(warm).set_shader_parameter(&\"amount\", 0.0)",
+    "optional": true
+  }
+]
