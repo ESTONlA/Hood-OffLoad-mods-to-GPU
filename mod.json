@@ -1,9 +1,9 @@
 {
   "id": "perf_probe",
   "name": "Perf Probe",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "author": "SirWise",
-  "description": "Client-side performance diagnostics with automatic GPU candidate discovery across readable installed mod scripts. Displays frame timings and writes a local source scan report.",
+  "description": "Client-side frame diagnostics and automatic GPU offload for supported visual loops in local and Workshop mods. Writes a local scan report and generates optional patches.",
   "entry": "probe.gd",
   "mod_api": 1,
   "game_version": "0.14.38",

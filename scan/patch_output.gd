@@ -24,7 +24,7 @@ func write(plans: Array) -> String:
 			dependencies.append(plan.mod)
 		patches.append({
 			"script": plan.script, "find": plan.find, "replace": plan.replace,
-			"desc": "Perf Probe GPU bobbing %s (%s)" % [plan.function, plan.revision],
+			"desc": "Perf Probe GPU %s in %s (%s)" % [plan.rule, plan.function, plan.revision],
 			"optional": true,
 		})
 	var stamp := JSON.stringify(patches).sha256_text().left(12)
@@ -36,11 +36,18 @@ func write(plans: Array) -> String:
 		"dependencies": dependencies, "patches": patches,
 	}, "\t") + "\n"
 	if not existing or FileAccess.get_file_as_string(MANIFEST) != document:
-		var temporary := "user://perf_probe_gpu_manifest.tmp"
-		var file := FileAccess.open(temporary, FileAccess.WRITE)
-		if file == null or not file.store_string(document):
-			return "could not write generated mod"
-		file.close()
-		if DirAccess.rename_absolute(temporary, MANIFEST) != OK:
+		if not write_atomic(MANIFEST, document, "user://perf_probe_gpu_manifest.tmp"):
 			return "could not replace generated manifest"
-	return "%d generated GPU patches" % patches.size() if not patches.is_empty() else "no automatic GPU matches"
+	match patches.size():
+		0: return "no automatic GPU matches"
+		1: return "1 generated GPU patch"
+		_: return "%d generated GPU patches" % patches.size()
+
+
+static func write_atomic(path: String, document: String, temporary: String) -> bool:
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
+	if file == null:
+		return false
+	var written := file.store_string(document)
+	file.close()
+	return written and DirAccess.rename_absolute(temporary, path) == OK

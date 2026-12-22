@@ -78,7 +78,10 @@ func without_literals(source: String, literals: RegEx) -> String:
 		var end := match_.get_end()
 		parts.append(source.substr(at, match_.get_start() - at))
 		var fragment := source.substr(match_.get_start(), end - match_.get_start())
-		parts.append(" ".repeat(fragment.length()) if "\n" not in fragment else "\n".repeat(fragment.count("\n")) + " ")
+		var lines := fragment.split("\n")
+		for index in lines.size():
+			lines[index] = " ".repeat(lines[index].length())
+		parts.append("\n".join(lines))
 		at = end
 	parts.append(source.substr(at))
 	return "".join(parts)
