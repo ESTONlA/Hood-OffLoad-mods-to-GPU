@@ -1,9 +1,9 @@
 {
   "id": "perf_probe",
   "name": "Perf Probe",
-  "version": "1.7.0",
+  "version": "1.12.0",
   "author": "SirWise",
-  "description": "Client-side frame diagnostics and automatic GPU offload for supported visual loops in local and Workshop mods. Writes a local scan report and generates optional patches.",
+  "description": "Frame diagnostics with an optional base-game performance companion and automatic visual offload rules for mod source.",
   "entry": "probe.gd",
   "mod_api": 1,
   "game_version": "0.14.38",

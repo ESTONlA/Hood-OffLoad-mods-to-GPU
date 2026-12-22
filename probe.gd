@@ -28,8 +28,10 @@ var _api_at := 0
 var _api_totals: Dictionary = {}
 const API_KEY := &"hood_perf_probe_v1"
 const GPU_SCAN := preload("res://mods/perf_probe/scan/scanner.gd")
+const BASE_GAME := preload("res://mods/perf_probe/base_game/companion.gd")
 const SCAN_BUDGET_US := 500
 var _gpu_scan := GPU_SCAN.new()
+var _base_game := BASE_GAME.new()
 
 var _session_frames := 0
 var _session_ms := 0.0
@@ -59,6 +61,7 @@ var _measured_views: Array[RID] = []
 func _ready() -> void:
 	# Observe pause transitions so the first frame back doesn't include time paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_base_game.install()
 	if not Engine.has_meta(&"hood_probe_queries"):
 		Engine.set_meta(&"hood_probe_queries", {})
 	Engine.set_meta(API_KEY, Callable(self, "_record_cost"))
@@ -172,8 +175,10 @@ func _process(delta: float) -> void:
 	var costs := _sample_costs()
 	if not costs.is_empty():
 		text += "\ninstrumented costs (ms/s): " + costs
-	_gpu_scan.sample(get_node_or_null(^"/root/HoodModLoader"))
+	var loader := get_node_or_null(^"/root/HoodModLoader")
+	_gpu_scan.sample(loader)
 	text += "\nGPU source scan: " + _gpu_scan.status
+	text += "\nBase game performance: " + _base_game.status(loader)
 	if Engine.has_meta(&"hood_probe_queries"):
 		var stats: Dictionary = Engine.get_meta(&"hood_probe_queries")
 		var parts := PackedStringArray()

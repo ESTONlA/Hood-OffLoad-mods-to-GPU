@@ -21,7 +21,7 @@ func _init() -> void:
 
 
 func recognize(source: String, clean: String, mod: Dictionary, file: String) -> Dictionary:
-	if not mod.running or not mod.get("canonical_mount", false):
+	if not mod.get("canonical_mount", false):
 		return {}
 	if clean.strip_edges().get_slice("\n", 0).strip_edges() != "extends MultiMeshInstance3D" or _unsafe.search(clean):
 		return {}

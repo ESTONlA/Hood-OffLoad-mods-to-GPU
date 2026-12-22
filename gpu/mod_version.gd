@@ -1,10 +1,16 @@
 extends RefCounted
 
 
-static func matches(owner: Node, version: String) -> bool:
-	var loader := HoodMods.loader()
+static func matches(owner: Object, version: String) -> bool:
 	var script := owner.get_script() as Script
-	if loader == null or script == null:
+	if script == null:
 		return false
-	var mod: Dictionary = loader.call(&"mod", script.resource_path.get_slice("/", 3))
+	return matches_id(script.resource_path.get_slice("/", 3), version)
+
+
+static func matches_id(id: String, version: String) -> bool:
+	var loader := HoodMods.loader()
+	if loader == null:
+		return false
+	var mod: Dictionary = loader.call(&"mod", id)
 	return String(mod.get("loaded_version", "")) == version
