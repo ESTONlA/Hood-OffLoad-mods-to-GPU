@@ -13,10 +13,10 @@ func _init() -> void:
 	var identifier := "[A-Za-z_][A-Za-z_0-9]*"
 	_loop = RegEx.create_from_string("\\r?\\n".join([
 		"(?m)^func (?<fn>%s)\\((?<clock>%s): float\\) -> void:" % [identifier, identifier],
-		"\\tfor (?<index>%s) in (?<poses>%s)\\.size\\(\\):" % [identifier, identifier],
-		"\\t\\tvar (?<pose>%s) := \\k<poses>\\[\\k<index>\\]" % identifier,
-		"\\t\\t\\k<pose>\\.origin\\.y \\+= sin\\(\\k<clock> \\* (?<speed>%s) \\+ float\\(\\k<index>\\) \\* (?<step>%s)\\) \\* (?<amount>%s)" % [number, number, number],
-		"\\t\\tmultimesh\\.set_instance_transform\\(\\k<index>, \\k<pose>\\)(?=\\r?$)",
+		"(?<indent>\\t| {2,8})for (?<index>%s)(?:: int)? in (?<range>range\\()?(?<poses>%s)\\.size\\(\\)(?(range)\\)):" % [identifier, identifier],
+		"\\k<indent>\\k<indent>var (?<pose>%s)(?: :=|: Transform3D =) \\k<poses>\\[\\k<index>\\]" % identifier,
+		"\\k<indent>\\k<indent>\\k<pose>\\.origin\\.y \\+= sin\\(\\k<clock> \\* (?<speed>%s) \\+ float\\(\\k<index>\\) \\* (?<step>%s)\\) \\* (?<amount>%s)" % [number, number, number],
+		"\\k<indent>\\k<indent>multimesh\\.set_instance_transform\\(\\k<index>, \\k<pose>\\)(?=\\r?$)",
 	]))
 
 
@@ -47,15 +47,19 @@ func recognize(source: String, clean: String, mod: Dictionary, file: String) -> 
 	if speed <= 0.0 or speed > 16.0 or absf(step) > 16.0 or absf(amount) > 2.0 or amount == 0.0:
 		return {}
 	var first_break := exact.find("\n")
-	if exact[first_break - 1] == "\r":
+	var newline := "\r\n" if exact[first_break - 1] == "\r" else "\n"
+	if newline == "\r\n":
 		first_break -= 1
-	var guard := "\n\tif preload(\"%s\").apply(self, %s, %s, %s, %s, %s, \"%s\"):\n\t\treturn" % [
+	var indent := match_.get_string("indent")
+	var guard := "%s%sif preload(\"%s\").apply(self, %s, %s, %s, %s, %s, \"%s\"):%s%s%sreturn" % [
+		newline, indent,
 		TEMPLATE, match_.get_string("poses"), match_.get_string("clock"),
 		match_.get_string("speed"), match_.get_string("step"), match_.get_string("amount"),
-		String(mod.version).c_escape(),
+		String(mod.version).c_escape(), newline, indent, indent,
 	]
 	return {
 		"mod": mod.id, "file": file, "function": match_.get_string("fn"), "rule": RULE,
+		"line": clean.left(match_.get_start()).count("\n") + 1,
 		"revision": source.sha256_text().left(16),
 		"script": "res://mods/%s/%s" % [mod.id, file],
 		"find": exact, "replace": exact.insert(first_break, guard),

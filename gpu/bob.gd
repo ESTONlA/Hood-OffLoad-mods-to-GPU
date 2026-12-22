@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SHADER := preload("sine_bob.gdshader")
+const ModVersion = preload("mod_version.gd")
 const STATE := &"perf_probe_gpu_bob"
 
 
@@ -19,7 +20,7 @@ static func apply(owner: MultiMeshInstance3D, rest: Array, elapsed: float,
 		return false
 	if state.is_empty():
 		if DisplayServer.get_name() == "headless" or owner.material_override != null \
-				or mesh.use_colors or mesh.use_custom_data or not _matches_version(owner, version):
+				or mesh.use_colors or mesh.use_custom_data or not ModVersion.matches(owner, version):
 			return false
 		for surface in mesh.mesh.get_surface_count():
 			if mesh.mesh.surface_get_material(surface) != null:
@@ -43,17 +44,6 @@ static func apply(owner: MultiMeshInstance3D, rest: Array, elapsed: float,
 	var material := state.material as ShaderMaterial
 	material.set_shader_parameter(&"elapsed", elapsed)
 	return true
-
-
-static func _matches_version(owner: MultiMeshInstance3D, version: String) -> bool:
-	var loader := HoodMods.loader()
-	if loader == null:
-		return false
-	var script := owner.get_script() as Script
-	if script == null:
-		return false
-	var mod: Dictionary = loader.call(&"mod", script.resource_path.get_slice("/", 3))
-	return String(mod.get("loaded_version", "")) == version
 
 
 static func _release(owner: MultiMeshInstance3D, state: Dictionary) -> void:
